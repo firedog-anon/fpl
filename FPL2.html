@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FPL Best Team Selector · Live Data</title>
+
+<!-- PWA hooks -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e1116">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<style>
+  :root { --bg:#0e1116; --panel:#151a22; --ink:#e9eef7; --muted:#9fb0c7; --accent:#4dd2a7; --bad:#ff6b6b; --warn:#ffd166; }
+  *{box-sizing:border-box} body{margin:0;background:linear-gradient(180deg,#0c1118,#0e1116);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Ubuntu,Arial,sans-serif}
+  header{padding:18px 20px;border-bottom:1px solid #1e2633;background:#0e131b;position:sticky;top:0;z-index:3}
+  header h1{margin:0;font-size:20px;letter-spacing:.2px}
+  main{display:grid;grid-template-columns:380px 1fr;gap:18px;padding:18px}
+  .card{background:var(--panel);border:1px solid #1f2735;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);overflow:hidden}
+  .card h2{margin:0;padding:14px 16px;border-bottom:1px solid #222b3a;font-size:15px;color:#cfe3ff}
+  .controls{padding:14px 16px;display:grid;gap:12px}
+  .controls label{font-size:13px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  select,input[type="number"],input[type="text"],textarea{background:#0f141c;color:var(--ink);border:1px solid #243044;border-radius:8px;padding:8px 10px;font-size:14px}
+  input[type="range"]{width:100%}
+  button{background:#1b2433;color:var(--ink);border:1px solid #2b3952;border-radius:10px;padding:10px 12px;font-weight:600;cursor:pointer}
+  button.primary{background:var(--accent);color:#022018;border-color:#3bbd92}
+  button.ghost{background:transparent}
+  button.toggled{outline:2px solid var(--accent)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .pill{display:inline-flex;gap:6px;align-items:center;padding:6px 8px;border:1px solid #2a3548;border-radius:999px;color:#cfe3ff;font-size:12px}
+  .tag{background:#0f141c;border:1px solid #243044;border-radius:6px;padding:3px 6px;font-size:12px;color:#b7c7de}
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+  .span-3{grid-column:span 3}
+  .span-4{grid-column:span 4}
+  .span-6{grid-column:span 6}
+  .span-12{grid-column:span 12}
+  .kpi{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#0f141c;border:1px solid #243044;border-radius:10px}
+  .kpi b{font-size:16px}
+  .muted{color:var(--muted)}
+  .warning{color:var(--warn)}
+  .error{color:var(--bad)}
+  .table{width:100%;border-collapse:collapse}
+  .table th,.table td{padding:8px 10px;border-bottom:1px solid #243044;font-size:13px;text-align:left}
+  .table th{color:#cfe3ff;font-weight:600}
+  .small{font-size:12px;color:#9fb0c7}
+  .list{max-height:420px;overflow:auto}
+  .squad{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:12px}
+  .benchGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:12px}
+  .player{background:#0f141c;border:1px solid #243044;border-radius:12px;padding:10px 10px 12px;position:relative}
+  .player h4{margin:0 0 6px 0;font-size:13px;display:flex;gap:6px;align-items:baseline}
+  .player .sub{font-size:11px;color:#b2c2d7}
+  .bench{background:#0f141c;border-top:1px dashed #2a3548;padding:8px 12px}
+  .chip{background:#11202a;border:1px solid #2c4c4e;border-radius:8px;padding:6px 8px;font-size:12px}
+  .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .badge{position:absolute;top:8px;right:8px;font-size:12px;border:1px solid #30445d;background:#122231;border-radius:6px;padding:2px 6px}
+  .icon-btn{border:1px solid #2a3548;border-radius:999px;background:#0e151f;padding:4px 8px;cursor:pointer;font-size:12px}
+  .icon-btn.locked{background:#143026;border-color:#275c48}
+  .capt::after{content:" (C)";color:#ffd166;font-weight:700}
+  .vc::after{content:" (VC)";color:#9fb0c7;font-weight:700}
+  .divider{height:1px;background:#223049;margin:6px 0 10px}
+  .footer{padding:10px 12px;background:#0e131b;border-top:1px solid #1e2633;color:#a8bad7;font-size:12px}
+  details summary{cursor:pointer;color:#cfe3ff}
+  @media (max-width:1180px){ .squad,.benchGrid{grid-template-columns:repeat(3,1fr)} main{grid-template-columns:1fr} }
+  .progress{position:relative;height:8px;border-radius:999px;background:#18202b;border:1px solid #243044;overflow:hidden}
+  .bar{position:absolute;inset:0;transform:translateX(-100%);animation:slide 1.2s linear infinite;background:linear-gradient(90deg,#3bbd92,#4dd2a7)}
+  @keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+  .log{font-family:ui-monospace,Menlo,Consolas,monospace;background:#0f141c;border:1px solid #243044;border-radius:10px;padding:10px;max-height:150px;overflow:auto}
+  .ok{color:#7ee3b2}.fail{color:#ff8c8c}
+</style>
+</head>
+<body>
+<header><h1>FPL Best Team Selector · Live Data</h1></header>
+
+<main>
+  <!-- LEFT -->
+  <section class="card">
+    <h2>Controls</h2>
+    <div class="controls">
+      <div class="grid">
+        <div class="span-12">
+          <label>Starting XI formation
+            <select id="formation" disabled>
+              <option>3-4-3</option><option>3-5-2</option><option>4-4-2</option>
+              <option>4-3-3</option><option>4-5-1</option><option>5-3-2</option><option>5-4-1</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="span-12"><div class="divider"></div></div>
+
+        <!-- Import -->
+        <div class="span-12">
+          <label>Import my FPL team (Entry ID)
+            <input id="entryId" type="text" placeholder="e.g. 1234567">
+          </label>
+          <div class="row">
+            <button id="importBtn" class="ghost" disabled>Import My Team (Current GW)</button>
+          </div>
+          <div class="small muted">No login needed. Uses public <code>/picks</code> for the current/next GW.</div>
+        </div>
+
+        <div class="span-12"><div class="divider"></div></div>
+
+        <!-- Weights -->
+        <div class="span-12 small muted">Scoring weights (drag to taste):</div>
+        <div class="span-12">
+          <label>Points per Game <span id="wPpgLbl">0.5</span></label>
+          <input type="range" id="wPpg" min="0" max="1" step="0.05" value="0.5" disabled>
+        </div>
+        <div class="span-12">
+          <label>Form (recent) <span id="wFormLbl">0.4</span></label>
+          <input type="range" id="wForm" min="0" max="1" step="0.05" value="0.4" disabled>
+        </div>
+        <div class="span-12">
+          <label>Value (TotalPts per £m) <span id="wValLbl">0.1</span></label>
+          <input type="range" id="wVal" min="0" max="1" step="0.05" value="0.1" disabled>
+        </div>
+        <div class="span-12 small muted">Weights auto-normalize.</div>
+
+        <div class="span-12"><div class="divider"></div></div>
+
+        <!-- Filters -->
+        <div class="span-6">
+          <label>Max price (per player, £m)
+            <input type="number" id="maxPrice" min="3.5" step="0.1" value="16" disabled />
+          </label>
+        </div>
+        <div class="span-6">
+          <label>Only show club
+            <select id="clubFilter" disabled><option value="">All clubs</option></select>
+          </label>
+        </div>
+
+        <!-- Actions -->
+        <div class="span-12 row">
+          <button id="build" class="primary" disabled>Auto-Pick Best XV</button>
+          <button id="buildXI" disabled>Auto-Pick XI from Squad</button>
+          <button id="reset" class="ghost" disabled>Reset</button>
+        </div>
+
+        <div class="span-12 row">
+          <button id="download" disabled>Export Squad JSON</button>
+          <button id="copyXI" class="ghost" disabled>Copy XI as Text</button>
+        </div>
+
+        <!-- Presets -->
+        <div class="span-12"><div class="divider"></div></div>
+        <div class="span-12">
+          <div class="row">
+            <select id="presetSelect" style="min-width:200px">
+              <option value="">— Load preset —</option>
+            </select>
+            <input id="presetName" type="text" placeholder="Preset name" style="min-width:160px">
+            <button id="savePreset" class="ghost">Save</button>
+            <button id="deletePreset" class="ghost">Delete</button>
+          </div>
+          <div class="small muted">Presets store weights, formation, XI Focus, Momentum and max price.</div>
+        </div>
+
+        <!-- Remember Entry -->
+        <div class="span-12">
+          <label class="row">
+            <span>Remember my Entry ID</span>
+            <input type="checkbox" id="rememberEntry">
+          </label>
+          <div class="row">
+            <button id="reimportBtn" class="ghost" disabled>Re-import my team</button>
+          </div>
+        </div>
+
+        <!-- Advisors -->
+        <div class="span-12"><div class="divider"></div></div>
+        <div class="span-12 row">
+          <button id="advisor1" class="ghost" title="Find best single transfer">🔁 Best 1 Transfer</button>
+          <button id="advisor2" class="ghost" title="Find best double transfer (shows hit)">🔁🔁 Best 2 Transfers</button>
+          <button id="chipPlanner" class="ghost" title="Simulate Wildcard, Free Hit, Bench Boost">🧩 Chip Planner</button>
+        </div>
+
+        <!-- Modes -->
+        <div class="span-12 row">
+          <button id="toggleMomentum" title="Factor in home/away + team strength & form gap" disabled>📈 Momentum: <span id="mmState">Off</span></button>
+          <button id="xiFocusBtn" title="Prioritise spend on the Starting XI" disabled>🎯 XI Focus: <span id="xiFocusState">Off</span></button>
+        </div>
+        <div class="span-12 row">
+          <button id="lockModeBtn" title="Locks keep players in the 15 (Squad) or force them into the Starting XI">🔒 Lock Mode: <span id="lockModeState">Squad</span></button>
+          <button id="clearLocksBtn" class="ghost" title="Remove all locks" disabled>Clear Locks</button>
+        </div>
+
+        <div class="span-12"><div class="divider"></div></div>
+
+        <!-- Custom proxy -->
+        <div class="span-12">
+          <label>Custom proxy (optional)
+            <input id="customProxy" type="text" placeholder="https://YOUR-WORKER-HERE/?url=">
+          </label>
+          <div class="row" style="margin-top:6px">
+            <button id="testProxy" class="ghost">Test Proxy</button>
+          </div>
+          <div class="small muted">Paste your Worker ending with <code>?url=</code>, or use path-style in mirrors.</div>
+        </div>
+
+        <!-- Auto-rotating mirrors -->
+        <div class="span-12">
+          <label class="row" style="justify-content:space-between">
+            <span>Auto-rotate mirrors</span>
+            <input id="mirrorAuto" type="checkbox" checked />
+          </label>
+          <label>Extra mirrors (one per line; use <code>{URL}</code>, <code>{HOST}</code>, <code>{PATH}</code>)
+            <textarea id="mirrorBox" rows="4" style="width:100%" placeholder="https://api.allorigins.win/raw?url={URL}
+https://cors.isomorphic-git.org/{URL}
+https://thingproxy.beyondthe.cloud/{URL}
+https://YOUR-WORKER-HERE/fpl/{PATH}"></textarea>
+          </label>
+          <div class="row"><button id="testMirrors" class="ghost">Test mirrors</button></div>
+          <div class="small muted">Tip: your Custom proxy is always tried first; these are failovers.</div>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid">
+        <div class="span-3"><div class="kpi"><span>Budget</span><b id="budget">£100.0m</b></div></div>
+        <div class="span-3"><div class="kpi"><span>Spend</span><b id="spend">—</b></div></div>
+        <div class="span-3"><div class="kpi"><span>Bench Spend</span><b id="benchSpend">—</b></div></div>
+        <div class="span-3"><div class="kpi"><span>Remaining</span><b id="remaining">—</b></div></div>
+        <div class="span-12"><div class="kpi"><span>Locked</span><b id="lockedSummary">—</b></div></div>
+        <div class="span-12 small muted">Constraints: 15 players = 2 GKP, 5 DEF, 5 MID, 3 FWD · Max 3 per club · Budget £100.0m.</div>
+        <div class="span-12 small muted">Last updated: <span id="lastUpdated">—</span></div>
+      </div>
+    </div>
+  </section>
+  <!-- RIGHT -->
+  <section class="card">
+    <h2>Squad & XI</h2>
+    <div class="controls">
+      <div class="grid">
+        <div class="span-12">
+          <div class="kpi" style="gap:10px;align-items:center">
+            <div>
+              <div class="small muted">Data status:</div>
+              <div id="status">Idle.</div>
+              <div id="summary" class="small muted"></div>
+            </div>
+            <div class="span-6" style="flex:1;max-width:380px">
+              <div id="progress" class="progress" style="visibility:hidden"><div class="bar"></div></div>
+            </div>
+            <div class="pill" id="sourcePill" title="">Source: —</div>
+            <button id="retry" class="ghost">Retry</button>
+          </div>
+        </div>
+        <div class="span-12">
+          <details><summary class="small">Show debug log</summary>
+            <div id="netLog" class="log small">[empty]</div>
+          </details>
+        </div>
+      </div>
+
+      <div class="grid"><div class="span-12">
+        <div class="pill">Club slots used: <span id="clubSlots" class="nowrap"></span></div>
+      </div></div>
+
+      <div class="grid">
+        <div class="span-12">
+          <h3 class="small muted">Starting XI</h3>
+          <div id="xi" class="squad"></div>
+          <div class="bench"><span class="small muted">Bench:</span><div id="benchGrid" class="benchGrid"></div></div>
+        </div>
+
+        <!-- Captain explainer -->
+        <div class="span-12"><div class="divider"></div></div>
+        <div class="span-12">
+          <h3 class="small muted">Captain insight</h3>
+          <div id="captainPanel" class="log small">Pick an XI to see top captain choices…</div>
+        </div>
+
+        <div class="span-12"><div class="divider"></div></div>
+        <div class="span-12">
+          <h3 class="small muted">Full 15-man Squad</h3>
+          <div id="squad" class="squad"></div>
+        </div>
+        <div class="span-12"><div class="divider"></div></div>
+        <div class="span-12">
+          <h3 class="small muted">Top options by score (live)</h3>
+          <div class="list">
+            <table class="table" id="table">
+              <thead><tr>
+                <th>Name</th><th>Pos</th><th>Club</th><th>£</th><th>PPG</th><th>Form</th><th>Total</th><th>Score</th>
+              </tr></thead>
+              <tbody id="tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="footer">Tip: toggle <strong>XI Focus</strong> to funnel cash into the Starting XI; use <strong>Lock Mode</strong> to keep favourites. Import your current team via Entry ID.</div>
+  </section>
+</main>
+
+<script>
+/* ===== utilities ===== */
+const $ = (id)=>document.getElementById(id);
+function bindClick(id, fn){ const n=$(id); if(!n){ console.warn('Missing control:', '#'+id); return null; } n.addEventListener('click', fn); return n; }
+const fmtMoney = n => "£" + (n/10).toFixed(1) + "m";
+const posNames = {1:"GKP",2:"DEF",3:"MID",4:"FWD"};
+const rules = Object.freeze({ budget:1000, squad:{1:2,2:5,3:5,4:3}, clubMax:3, xiMin:{1:1,2:3,3:2,4:1} });
+
+/* ===== network + rotating mirror pool (with persisted health) ===== */
+const FETCH_TIMEOUT_MS = 18000, CACHE_MAX_AGE = 15*60*1000;
+const statusEl=$('status'), summary=$('summary'), progress=$('progress'), netLog=$('netLog'), sourcePill=$('sourcePill');
+function setProgress(on){ progress.style.visibility = on ? 'visible' : 'hidden'; }
+function setSourceLabel(url){ if(!url){ sourcePill.textContent='Source: —'; sourcePill.title=''; return; } const via=(url.includes('allorigins')||url.includes('isomorphic-git')||url.includes('thingproxy')||url.includes('.workers.dev'))?'Proxy':'Direct'; sourcePill.textContent='Source: '+via; sourcePill.title=url; }
+function log(msg,cls){ const line=`<div class="${cls||''}">${new Date().toLocaleTimeString()} — ${msg}</div>`; netLog.innerHTML=(netLog.innerHTML==='[empty]'?'':netLog.innerHTML)+line; netLog.scrollTop=netLog.scrollHeight; }
+
+function buildTargets(path){ const origin='https://fantasy.premierleague.com'; const url=`${origin}${path}`; return { url, host:origin.replace('https://',''), path }; }
+
+// Persist mirror health across reloads
+const MIRROR_HEALTH_KEY = 'fpl_mirror_health_v1';
+function loadMirrorHealth(){ try { const o = JSON.parse(localStorage.getItem(MIRROR_HEALTH_KEY)||'{}'); return new Map(Object.entries(o)); } catch { return new Map(); } }
+function saveMirrorHealth(map){ try { const obj = Object.fromEntries(map.entries()); localStorage.setItem(MIRROR_HEALTH_KEY, JSON.stringify(obj)); } catch {} }
+
+// Default mirrors (Worker is injected separately as Custom proxy first)
+const DEFAULT_MIRRORS=[
+  'https://api.allorigins.win/raw?url={URL}',
+  'https://cors.isomorphic-git.org/{URL}',
+  'https://thingproxy.beyondthe.cloud/{URL}',
+];
+
+const MirrorPool=(()=>{
+  const st=loadMirrorHealth(); const now=()=>Date.now();
+  const mark=(k,ok)=>{ const s=st.get(k)||{ok:0,fail:0,cool:0}; if(ok){s.ok++; s.cool=0;} else {s.fail++; if(s.fail%3===0) s.cool=now()+120000;} st.set(k,s); saveMirrorHealth(st); };
+  function expand(path){
+    const {url,host,path:pth}=buildTargets(path);
+    const custom=(localStorage.getItem('fpl_custom_proxy')||'').trim();
+    const ui=($('mirrorBox')?.value||'').split('\n').map(s=>s.trim()).filter(Boolean);
+    const templates=[...(custom?[`${custom}{URL}`]:[]), ...ui, ...DEFAULT_MIRRORS, '{URL}'];
+    const out=[]; for(const t of templates){ const filled=t.replaceAll('{URL}',encodeURI(url)).replaceAll('{HOST}',host).replaceAll('{PATH}',pth); if(!out.includes(filled)) out.push(filled); }
+    return out;
+  }
+  function pickOrder(path){
+    const list=expand(path);
+    const customVal=(localStorage.getItem('fpl_custom_proxy')||'').trim();
+    const isCustom=(u)=>customVal && u.startsWith(customVal.replace('{URL}','')) || u.includes('.workers.dev/');
+    const nowMs=Date.now();
+    const bandA=list.filter(isCustom);
+    const bandB=list.filter(u=>!isCustom(u) && !u.startsWith('https://fantasy.premierleague.com/'));
+    const bandC=list.filter(u=>u.startsWith('https://fantasy.premierleague.com/'));
+    const scoreArr=(arr)=>arr.map(u=>{ const s=st.get(u)||{ok:0,fail:0,cool:0}; const sc=(s.ok*2)-(s.fail*3)-(s.cool>nowMs?1000:0); return {u,sc}; }).sort((a,b)=>b.sc-a.sc).map(x=>x.u);
+    return [...scoreArr(bandA), ...scoreArr(bandB), ...scoreArr(bandC)];
+  }
+  return {pickOrder,mark,expand};
+})();
+
+async function timeoutFetch(url,opts={},timeout=FETCH_TIMEOUT_MS){
+  const ctrl=new AbortController(); const tid=setTimeout(()=>ctrl.abort(new Error('timeout')),timeout);
+  try{
+    const res=await fetch(url,{...opts,signal:ctrl.signal,cache:'no-cache'});
+    if(!res.ok) throw new Error(`HTTP ${res.status}`);
+    const ct=(res.headers.get('content-type')||'').toLowerCase();
+    const txt=await res.text();
+    const looksJSON = ct.includes('application/json') || /^[\s\n\r]*[\[\{]/.test(txt);
+    if (looksJSON){ try{ return JSON.parse(txt); }catch{} }
+    throw new Error('Bad JSON from mirror');
+  } finally { clearTimeout(tid); }
+}
+
+async function fastestMirrorJSON(path,label){
+  const auto = $('mirrorAuto')?.checked !== false;
+  const urls = auto ? MirrorPool.pickOrder(path) : MirrorPool.expand(path);
+  const STAGGER = 220;
+  const attempts = urls.map((u,i)=>(async()=>{ await new Promise(r=>setTimeout(r,i*STAGGER));
+    try{ log(`Connecting to ${label}: ${u}`,'muted'); const data=await timeoutFetch(u); log(`✓ OK from ${u}`,'ok'); setSourceLabel(u); MirrorPool.mark(u,true); return {ok:true,data}; }
+    catch(e){ log(`✗ Failed from ${u} — ${e.message}`,'fail'); MirrorPool.mark(u,false); return {ok:false,err:e}; }
+  })());
+  try{
+    const winner=await Promise.any(attempts.map(p=>p.then(r=>{ if(r.ok) return r.data; throw r.err; })));
+    return winner;
+  }catch(e){ throw new Error('All mirrors failed'); }
+}
+
+const FPL = {
+  bootstrap: ()=>fastestMirrorJSON('/api/bootstrap-static/','bootstrap-static'),
+  fixtures: (eventId)=>fastestMirrorJSON(`/api/fixtures/?event=${eventId}`,'fixtures'),
+  entryPicks: (entryId,eventId)=>fastestMirrorJSON(`/api/entry/${entryId}/event/${eventId}/picks/`,'entry picks')
+};
+
+function cacheGet(key,maxAge){ try{const raw=localStorage.getItem(key); if(!raw) return null; const {ts,data}=JSON.parse(raw); if(Date.now()-ts>maxAge) return null; return {data,ageMs:Date.now()-ts}; }catch{return null;} }
+function cacheSet(key,data){ try{localStorage.setItem(key,JSON.stringify({ts:Date.now(),data})); }catch{} }
+
+/* ===== app state ===== */
+let bootstrap=null, fixtures=[], currentEventId=null;
+const elements=[]; let currentSquad=null, currentXI=null;
+let teamsById={}, teamFormAvg={};
+let useMomentum=false, dataReady=false, xiFocus=false;
+let lockMode='squad'; const lockedSquad=new Set(); const lockedXI=new Set();
+
+const wPpg=$('wPpg'), wForm=$('wForm'), wVal=$('wVal');
+const wPpgLbl=$('wPpgLbl'), wFormLbl=$('wFormLbl'), wValLbl=$('wValLbl');
+const formationSel=$('formation'), clubFilter=$('clubFilter'), maxPrice=$('maxPrice');
+const spendEl=$('spend'), benchSpendEl=$('benchSpend'), remainingEl=$('remaining'), clubSlots=$('clubSlots'), lockedSummaryEl=$('lockedSummary');
+const tbody=$('tbody'), squadDiv=$('squad'), xiDiv=$('xi'), benchGrid=$('benchGrid');
+const lastUpdated=$('lastUpdated');
+
+/* ===== weights + scoring ===== */
+function weights(){ const a=+wPpg.value,b=+wForm.value,c=+wVal.value,s=(a+b+c)||1; return {wppg:a/s,wform:b/s,wval:c/s}; }
+function baseScore(p,W){ return (W.wppg*(p.ppg||0)) + (W.wform*(p.form||0)) + (W.wval*(p.value||0)); }
+function makeNextFixtureMap(){ const map={}; for(const f of fixtures){ if(f.finished) continue; map[f.team_h]={oppId:f.team_a,home:true}; map[f.team_a]={oppId:f.team_h,home:false}; } return map; }
+function momentumForPlayer(p){
+  if(!useMomentum) return 0;
+  const tf=makeNextFixtureMap(); const fx=tf[p.team]; if(!fx) return 0;
+  const me=teamsById[p.team], opp=teamsById[fx.oppId]; if(!me||!opp) return 0;
+  let bonus=fx.home?0.10:-0.10; const gap=(me.strength||0)-(opp.strength||0);
+  if(Math.abs(gap)>=200) bonus+=Math.sign(gap)*0.15; else if(Math.abs(gap)>=100) bonus+=Math.sign(gap)*0.08;
+  const formGap=(teamFormAvg[p.team]||0)-(teamFormAvg[fx.oppId]||0);
+  if(formGap>=1.5) bonus+=0.15; else if(formGap<=-1.5) bonus-=0.15;
+  if(formGap>=0.8 && Math.sign(gap)>0) bonus+=0.05;
+  return Math.max(-0.40, Math.min(0.40, bonus));
+}
+function rotationPenalty(p){
+  const base = (p.copr ?? 100);
+  const flags = (p.news || '').toLowerCase();
+  let pen = 0;
+  if (base < 100) pen += (1 - base/100) * 0.35;
+  if (flags.includes('doubt') || flags.includes('injur') || flags.includes('knock') || flags.includes('illness')) pen += 0.10;
+  if ((p.ppg||0) < 2 && (p.form||0) < 1) pen += 0.05;
+  return Math.min(0.50, pen);
+}
+function scoreOf(p,W){ return baseScore(p,W) + momentumForPlayer(p) - rotationPenalty(p); }
+
+/* ===== data loading ===== */
+function friendly(step,total,text){ $('status').textContent=`Step ${step}/${total} – ${text}`; }
+function done(msg){ $('status').textContent=`✅ ${msg}`; }
+function setControlsEnabled(en){
+  [
+    'formation','wPpg','wForm','wVal','maxPrice','clubFilter',
+    'build','buildXI','reset','download','copyXI',
+    'toggleMomentum','xiFocusBtn','lockModeBtn','clearLocksBtn',
+    'importBtn','testMirrors'
+  ].forEach(id=>{ const n=$(id); if(n) n.disabled=!en; });
+  const tp=$('testProxy'); if(tp) tp.disabled=false; // proxy tester always enabled
+}
+
+async function loadEverything(){
+  dataReady=false; setControlsEnabled(false); (function(){const p=$('progress'); p.style.visibility='visible';})();
+  $('summary').textContent=''; setSourceLabel(null);
+  friendly(1,3,'Connecting to Fantasy Premier League live data…');
+  try{
+    const cached=cacheGet('fpl_bootstrap',CACHE_MAX_AGE);
+    if(cached){ bootstrap=cached.data; friendly(2,3,'Processing players and teams…'); processBootstrap(); $('summary').textContent=`Players: ${bootstrap.elements.length} • Teams: ${bootstrap.teams.length} • Cache age ${Math.round(cached.ageMs/1000)}s`; }
+    else { const data=await FPL.bootstrap(); bootstrap=data; cacheSet('fpl_bootstrap',data); friendly(2,3,'Processing players and teams…'); processBootstrap(); $('summary').textContent=`Players: ${bootstrap.elements.length} • Teams: ${bootstrap.teams.length} • Cache fresh`; }
+    lastUpdated.textContent=new Date().toLocaleString('en-GB',{timeZone:'Europe/London'});
+    const current=bootstrap.events.find(e=>e.is_current)||bootstrap.events.find(e=>e.is_next)||bootstrap.events[0];
+    currentEventId=current?.id||1;
+
+    friendly(3,3,'Loading upcoming fixtures…');
+    (async()=>{ try{ const fx=await FPL.fixtures(currentEventId); fixtures=fx; computeTeamFormAverages(); $('summary').textContent+=` • Fixtures (GW ${currentEventId}): ${fixtures.length}`; if(useMomentum){ refreshTable(); if(currentSquad) buildXI(currentSquad); renderAll(); } }catch(e){ log(`Fixtures failed: ${e.message}`,'fail'); $('summary').textContent+=' • Fixtures failed (base scores only)'; } })();
+
+    dataReady=true; setControlsEnabled(true); done('Data ready'); $('progress').style.visibility='hidden';
+    refreshTable(); if(currentSquad) buildXI(currentSquad); renderAll();
+  }catch(err){ $('progress').style.visibility='hidden'; $('status').innerHTML=`<span class="error">❌ All mirrors failed. Add a proxy or mirrors, then Retry.</span>`; }
+}
+function processBootstrap(){
+  teamsById=Object.fromEntries(bootstrap.teams.map(t=>[t.id,t])); elements.length=0;
+  bootstrap.elements.forEach(e=>{ const t=teamsById[e.team]; const ppg=parseFloat(e.points_per_game||"0")||0; const form=parseFloat(e.form||"0")||0; const value=e.now_cost?(e.total_points/(e.now_cost/10)):0;
+    elements.push({id:e.id,web_name:e.web_name,team:e.team,team_name:t?.name||"Unknown",team_short:t?.short_name||"UNK",pos:e.element_type,now_cost:e.now_cost,total_points:e.total_points,ppg,form,value,copr:(e.chance_of_playing_next_round ?? 100),news:(e.news || "")});
+  });
+  clubFilter.innerHTML='<option value="">All clubs</option>'; bootstrap.teams.forEach(t=>{ const o=document.createElement('option'); o.value=t.id; o.textContent=t.short_name; clubFilter.appendChild(o); });
+  clubFilter.onchange=refreshTable; maxPrice.onchange=refreshTable; computeTeamFormAverages();
+}
+function computeTeamFormAverages(){ const byTeam=new Map(); for(const p of elements){ if(!byTeam.has(p.team)) byTeam.set(p.team,[]); byTeam.get(p.team).push(p.form||0); }
+  for(const [tid,arr] of byTeam.entries()){ arr.sort((a,b)=>b-a); const slice=arr.slice(0,5); teamFormAvg[tid]=slice.length?slice.reduce((s,x)=>s+x,0)/slice.length:0; } }
+
+/* ===== table ===== */
+function refreshTable(){
+  if(!bootstrap) return; const W=weights(); const club=clubFilter.value?parseInt(clubFilter.value):null; const cap=Math.round(parseFloat(maxPrice.value||16)*10);
+  const rows=elements.filter(p=>(!club||p.team===club)&&p.now_cost<=cap).map(p=>({...p,score:scoreOf(p,W)})).sort((a,b)=>b.score-a.score).slice(0,200);
+  tbody.innerHTML=rows.map(r=>`<tr><td>${r.web_name}</td><td>${posNames[r.pos]}</td><td>${r.team_short}</td><td>${(r.now_cost/10).toFixed(1)}</td><td>${r.ppg.toFixed(2)}</td><td>${r.form.toFixed(2)}</td><td>${r.total_points}</td><td>${r.score.toFixed(3)}</td></tr>`).join('');
+}
+
+/* ===== locks & summary ===== */
+function isLockedInSquad(id){ return lockedSquad.has(id); }
+function isLockedInXI(id){ return lockedXI.has(id); }
+function toggleLock(id){ if(lockMode==='squad'){ if(lockedSquad.has(id)) lockedSquad.delete(id); else lockedSquad.add(id); } else { if(lockedXI.has(id)) lockedXI.delete(id); else lockedXI.add(id); } if(currentSquad) buildXI(currentSquad); renderAll(); }
+function updateLockedSummary(){ const name=id=>{const p=elements.find(e=>e.id===id); return p?p.web_name:('#'+id)}; const s=[...lockedSquad].map(id=>`${name(id)} (S)`); const x=[...lockedXI].map(id=>`${name(id)} (XI)`); const all=[...x,...s]; lockedSummaryEl.textContent=all.length?all.join(', '):'—'; }
+
+/* ===== XI selection ===== */
+function computeXIFromList(squad, formation){
+  if(!squad||squad.length!==15) return {xi:[],bench:[]}; const W=weights(); const [d,m,fw]=formation.split('-').map(Number); const need={1:1,2:d,3:m,4:fw};
+  const pool=squad.map(p=>({...p,score:scoreOf(p,W)})).sort((a,b)=>b.score-a.score); const used=new Set(); const xi=[];
+  for(const pos of [1,2,3,4]){ const locks=pool.filter(p=>p.pos===pos && isLockedInXI(p.id) && !used.has(p.id)).slice(0,need[pos]||0); for(const p of locks){ xi.push(p); used.add(p.id);} }
+  if((need[1]||0)>0 && !xi.some(p=>p.pos===1)){ const gk=pool.find(p=>p.pos===1 && !used.has(p.id)); if(gk){ xi.push(gk); used.add(gk.id);} }
+  for(const pos of [2,3,4]){ const left=(need[pos]||0)-xi.filter(p=>p.pos===pos).length; if(left>0){ const list=pool.filter(p=>p.pos===pos && !used.has(p.id)).slice(0,left); for(const p of list){ xi.push(p); used.add(p.id);} } }
+  while(xi.length < (1+(need[2]||0)+(need[3]||0)+(need[4]||0))){ const nxt=pool.find(p=>!used.has(p.id)); if(!nxt) break; xi.push(nxt); used.add(nxt.id); }
+  const bench=pool.filter(p=>!used.has(p.id)); xi.sort((a,b)=>b.score-a.score); return {xi,bench};
+}
+
+/* ===== optimiser ===== */
+function buildSquad(){
+  const W=weights(), clubCap=rules.clubMax;
+  const lists={1:[],2:[],3:[],4:[]};
+  for(const p of elements){ if(p.now_cost/10>parseFloat(maxPrice.value||16)) continue; const s=scoreOf(p,W); const eff=s/Math.max(4,p.now_cost/10); lists[p.pos].push({...p,score:s,eff}); }
+  for(const k of [1,2,3,4]) lists[k].sort((a,b)=>(b.eff-a.eff)||(b.score-a.score));
+  const wanted={...rules.squad}; const chosen=[]; const clubUsed=new Map(); const already=new Set(); const canTake=p=>(clubUsed.get(p.team)||0)<clubCap && !already.has(p.id); const take=p=>{chosen.push(p); clubUsed.set(p.team,(clubUsed.get(p.team)||0)+1); already.add(p.id); wanted[p.pos]--; };
+
+  const forced=[...new Set([...lockedSquad,...lockedXI])].map(id=>elements.find(e=>e.id===id)).filter(Boolean);
+  for(const p of forced){ if((wanted[p.pos]||0)>0 && (clubUsed.get(p.team)||0)<clubCap) take(p); }
+  for(const pos of [1,2,3,4]){ for(const cand of lists[pos]){ if(wanted[pos]<=0) break; if(!canTake(cand)) continue; take(cand);} }
+  for(const pos of [1,2,3,4]){ while(wanted[pos]>0){ const more=elements.filter(p=>p.pos===pos && canTake(p)).map(p=>({...p,score:scoreOf(p,W)})).sort((a,b)=>b.score-a.score); if(!more.length) break; take(more[0]); } }
+  while(chosen.length>15){ chosen.sort((a,b)=>a.score-b.score); const idx=chosen.findIndex(p=>!(isLockedInSquad(p.id)||isLockedInXI(p.id))); if(idx>-1) chosen.splice(idx,1); else break; }
+
+  const pools={}; for(const pos of [1,2,3,4]) pools[pos]=elements.map(p=>({...p,score:scoreOf(p,W)})).filter(p=>p.pos===pos).sort((a,b)=>(a.now_cost-b.now_cost)||(b.score-a.score));
+  let cost=chosen.reduce((s,p)=>s+p.now_cost,0), guard=0;
+  while(cost>rules.budget && guard<500){
+    guard++; const {xi,bench}=computeXIFromList(chosen,formationSel.value); const order=xiFocus?[...bench,...xi]:[...chosen];
+    let victimIdx=-1, best=null, bestScore=-1e9;
+    for(const victim of order){
+      const i=chosen.findIndex(z=>z.id===victim.id); if(i<0) continue; const p=chosen[i]; if(isLockedInSquad(p.id)||isLockedInXI(p.id)) continue;
+      for(const q of pools[p.pos]){ if(q.id===p.id) continue; if(chosen.some(z=>z.id===q.id)) continue;
+        const used=new Map(); chosen.forEach(z=>used.set(z.team,(used.get(z.team)||0)+1)); used.set(p.team,(used.get(p.team)||0)-1); used.set(q.team,(used.get(q.team)||0)+1);
+        if([...used.values()].some(x=>x>rules.clubMax)) continue; if(q.now_cost>=p.now_cost) continue;
+        const saved=p.now_cost-q.now_cost, delta=scoreOf(q,W)-scoreOf(p,W), desirability=saved*1.0+(-delta)*0.2;
+        if(desirability>bestScore){ bestScore=desirability; victimIdx=i; best=q; }
+        if(q.now_cost<=p.now_cost-5) break;
+      }
+      if(best) break;
+    }
+    if(victimIdx===-1||!best) break; chosen[victimIdx]=best; cost=chosen.reduce((s,p)=>s+p.now_cost,0);
+  }
+
+  let remaining=rules.budget-cost;
+  if(remaining>0){
+    let improved=true, safety=0;
+    while(improved && remaining>0 && safety<500){
+      safety++; improved=false;
+      const {xi,bench}=computeXIFromList(chosen,formationSel.value); const upgradePool=xiFocus?[...xi,...bench]:[...chosen];
+      let bestI=-1,bestUp=null,bestGain=0;
+      for(const target of upgradePool){
+        const idx=chosen.findIndex(z=>z.id===target.id); if(idx<0) continue; const p=chosen[idx]; if(isLockedInSquad(p.id)||isLockedInXI(p.id)) continue;
+        const pS=scoreOf(p,W);
+        const cands=elements.filter(q=>q.pos===p.pos && q.now_cost>p.now_cost && (q.now_cost-p.now_cost)<=remaining && !chosen.some(z=>z.id===q.id))
+          .map(q=>({...q,s:scoreOf(q,W)})).filter(q=>q.s>pS)
+          .sort((a,b)=>((b.s-pS)/(b.now_cost-p.now_cost))-((a.s-pS)/(a.now_cost-p.now_cost)));
+        for(const q of cands){
+          const used=new Map(); chosen.forEach(z=>used.set(z.team,(used.get(z.team)||0)+1)); used.set(p.team,(used.get(p.team)||0)-1); used.set(q.team,(used.get(q.team)||0)+1);
+          if([...used.values()].some(x=>x>rules.clubMax)) continue; const gain=(q.s-pS)/(q.now_cost-p.now_cost);
+          if(gain>bestGain){ bestGain=gain; bestI=idx; bestUp=q; } if(xiFocus) break;
+        }
+        if(bestUp && xiFocus) break;
+      }
+      if(bestI>-1 && bestUp){ remaining-=(bestUp.now_cost-chosen[bestI].now_cost); chosen[bestI]={...bestUp}; improved=true; }
+    }
+    cost=chosen.reduce((s,p)=>s+p.now_cost,0);
+  }
+  currentSquad=chosen; buildXI(currentSquad); renderAll();
+}
+
+function buildXI(squad){
+  if(!squad||squad.length!==15){ $('status').innerHTML='<span class="warning">Pick a full squad first.</span>'; return; }
+  const {xi,bench}=computeXIFromList(squad,formationSel.value); xi.sort((a,b)=>b.score-a.score); xi.forEach(p=>{delete p.isC; delete p.isVC;}); if(xi[0]) xi[0].isC=true; if(xi[1]) xi[1].isVC=true; currentXI={xi,bench}; renderAll();
+}
+
+/* ===== render ===== */
+function playerCard(p, showValue=false, context='squad', badge=null){
+  const div=document.createElement('div'); div.className='player';
+  const nameClass=badge==='C'?'capt':(badge==='VC'?'vc':''); const lockedS=isLockedInSquad(p.id), lockedX=isLockedInXI(p.id), lockMark=lockedX?'XI':(lockedS?'S':'');
+  div.innerHTML=`<h4 class="${nameClass}">${p.web_name} <span class="sub">${posNames[p.pos]} · ${p.team_short}</span></h4>
+    ${lockMark?`<div class="badge">🔒 ${lockMark}</div>`:''}
+    <div class="meta">
+      <span class="chip">£${(p.now_cost/10).toFixed(1)}m</span>
+      <span class="chip">Form ${(p.form||0).toFixed(2)}</span>
+      ${showValue?`<span class="chip">Value ${(p.value||0).toFixed(2)}</span>`:''}
+      <span class="chip">Score ${(p.score||0).toFixed(2)}${useMomentum?' · ⚡':''}</span>
+      <button class="icon-btn ${(lockMode==='xi'?lockedX:lockedS)?'locked':''}" title="Toggle lock (${lockMode==='xi'?'XI':'Squad'})">🔒 ${(lockMode==='xi'?(lockedX?'On':'Off'):(lockedS?'On':'Off'))}</button>
+    </div>`;
+  div.querySelector('.icon-btn').addEventListener('click',()=>toggleLock(p.id)); return div;
+}
+function renderCaptainInsight(){
+  const panel=$('captainPanel');
+  if (!currentXI || !currentXI.xi?.length) { panel.textContent='Pick an XI to see top captain choices…'; return; }
+  const W=weights();
+  const ranked=currentXI.xi.map(p=>{
+    const base=baseScore(p,W), mom=momentumForPlayer(p), pen=rotationPenalty(p);
+    const tf=makeNextFixtureMap(); const fx=tf[p.team]; const me=teamsById[p.team], opp=fx?teamsById[fx.oppId]:null;
+    const fdrGap = (fx && me && opp)? ((me.strength||0) - (opp.strength||0))/100 : 0;
+    return {p, base, mom, pen, fdrGap, score: base+mom-pen};
+  }).sort((a,b)=>b.score-a.score).slice(0,3);
+  panel.innerHTML=ranked.map((r,i)=>`<div><b>${i+1}. ${r.p.web_name}${i===0?' (favoured)':''}</b> — Score ${r.score.toFixed(2)}
+    <div class="small">Base ${r.base.toFixed(2)} · ⚡Mom ${r.mom>=0?'+':''}${r.mom.toFixed(2)} · ⛑️Risk −${r.pen.toFixed(2)} · FDRΔ ${r.fdrGap>=0?'+':''}${r.fdrGap.toFixed(2)}</div></div>`).join('<div class="divider"></div>');
+}
+function renderAll(){
+  if(currentSquad && currentSquad.length){
+    const spent=currentSquad.reduce((s,p)=>s+p.now_cost,0); spendEl.textContent=fmtMoney(spent);
+    const rem=Math.max(0,rules.budget-spent); remainingEl.textContent=fmtMoney(rem);
+    spendEl.style.color=(spent>rules.budget)?'var(--bad)':'var(--ink)';
+    const map={}; for(const p of currentSquad){ map[p.team_short]=(map[p.team_short]||0)+1; }
+    clubSlots.innerHTML=Object.entries(map).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="tag">${k} ${v}/3</span>`).join(' ');
+    let benchCost=0; if(currentXI&&currentXI.bench) benchCost=currentXI.bench.reduce((s,p)=>s+p.now_cost,0); benchSpendEl.textContent=fmtMoney(benchCost);
+  } else { spendEl.textContent='—'; remainingEl.textContent='—'; clubSlots.textContent='—'; benchSpendEl.textContent='—'; }
+  updateLockedSummary();
+  squadDiv.innerHTML=''; if(currentSquad){ const byPos={1:[],2:[],3:[],4:[]}; const W=weights(); for(const p of currentSquad){ byPos[p.pos].push({...p,score:scoreOf(p,W)}); } for(const k of [1,2,3,4]) byPos[k].sort((a,b)=>b.score-a.score); const order=[...byPos[1],...byPos[2],...byPos[3],...byPos[4]]; for(const p of order) squadDiv.appendChild(playerCard(p,true,'squad')); }
+  xiDiv.innerHTML=''; benchGrid.innerHTML=''; if(currentXI){ const W=weights(); for(const p of currentXI.xi) xiDiv.appendChild(playerCard({...p,score:scoreOf(p,W)},false,'xi',p.isC?'C':(p.isVC?'VC':null))); for(const p of currentXI.bench) benchGrid.appendChild(playerCard({...p,score:scoreOf(p,W)},false,'bench')); }
+  renderCaptainInsight();
+}
+
+/* ===== import picks ===== */
+async function importMyTeam(entryId){
+  if(!bootstrap){ alert('Load data first.'); return; }
+  if(!entryId){ alert('Enter your FPL Entry ID.'); return; }
+  try{
+    const data=await FPL.entryPicks(entryId,currentEventId); if(!data || !Array.isArray(data.picks)) throw new Error('No picks found');
+    const want=new Set(data.picks.map(p=>p.element)); const tMap=Object.fromEntries(bootstrap.teams.map(t=>[t.id,t]));
+    const picked=bootstrap.elements.filter(e=>want.has(e.id)).map(e=>{ const t=tMap[e.team]; const ppg=parseFloat(e.points_per_game||"0")||0; const form=parseFloat(e.form||"0")||0; const value=e.now_cost?(e.total_points/(e.now_cost/10)):0;
+      return {id:e.id,web_name:e.web_name,team:e.team,team_name:t?.name||"Unknown",team_short:t?.short_name||"UNK",pos:e.element_type,now_cost:e.now_cost,total_points:e.total_points,ppg,form,value,copr:(e.chance_of_playing_next_round ?? 100),news:(e.news || "")}; });
+    currentSquad=picked.slice(0,15);
+    if(currentSquad.length<15){ const have=new Set(currentSquad.map(p=>p.id)); const rest=bootstrap.elements.filter(e=>!have.has(e.id)).map(e=>{ const t=tMap[e.team]; return {id:e.id,web_name:e.web_name,team:e.team,team_name:t?.name||"Unknown",team_short:t?.short_name||"UNK",pos:e.element_type,now_cost:e.now_cost,total_points:e.total_points,ppg:parseFloat(e.points_per_game||"0")||0,form:parseFloat(e.form||"0")||0,value:e.now_cost?(e.total_points/(e.now_cost/10)):0,copr:(e.chance_of_playing_next_round ?? 100),news:(e.news||"")}; })
+      .map(p=>({...p,score:scoreOf(p,weights())})).sort((a,b)=>b.score-a.score); for(const p of rest){ if(currentSquad.length>=15) break; currentSquad.push(p); } }
+    lockedSquad.clear(); lockedXI.clear(); for(const pk of data.picks){ lockedSquad.add(pk.element); if(pk.is_captain||pk.is_vice_captain) lockedXI.add(pk.element); }
+    lockMode='xi'; $('lockModeState').textContent='XI'; $('lockModeBtn').classList.add('toggled'); buildXI(currentSquad); renderAll(); $('status').textContent=`✅ Imported team ${entryId} for GW ${currentEventId}. Locks set from C/VC.`;
+  }catch(e){ $('status').innerHTML=`<span class="error">Import failed: ${e.message}</span>`; }
+}
+
+/* ===== helpers for advisors ===== */
+function squadBank(){ if (!currentSquad) return 0; const cost=currentSquad.reduce((s,p)=>s+p.now_cost,0); return rules.budget - cost; }
+function clubCounts(list){ const m=new Map(); for(const p of list) m.set(p.team,(m.get(p.team)||0)+1); return m; }
+
+function bestOneTransfer(){
+  if (!currentSquad) return { note:'Build or import a squad first.' };
+  const W=weights(), bank=squadBank(); const counts=clubCounts(currentSquad);
+  let best=null;
+  for(const out of currentSquad){
+    for(const inn of elements){
+      if(inn.pos!==out.pos) continue; if(inn.id===out.id) continue;
+      if(currentSquad.some(p=>p.id===inn.id)) continue;
+      const extra=inn.now_cost-out.now_cost; if(extra>bank) continue;
+      const tmp=new Map(counts); tmp.set(out.team,(tmp.get(out.team)||0)-1); tmp.set(inn.team,(tmp.get(inn.team)||0)+1);
+      if([...tmp.values()].some(v=>v>rules.clubMax)) continue;
+      const gain=scoreOf(inn,W)-scoreOf(out,W);
+      if(!best||gain>best.gain) best={out,inn,gain,extra};
+    }
+  }
+  return best || { note:'No legal upgrades within bank.' };
+}
+function bestTwoTransfers(){
+  if (!currentSquad) return { note:'Build or import a squad first.' };
+  const W=weights(); const bank0=squadBank(); let best=null;
+  const byPos={1:[],2:[],3:[],4:[]}; for(const p of elements) byPos[p.pos].push({...p,s:scoreOf(p,W)});
+  for(const k of [1,2,3,4]) byPos[k].sort((a,b)=>(b.s/a.now_cost)-(a.s/b.now_cost));
+  const squadIds=new Set(currentSquad.map(p=>p.id));
+  for(let i=0;i<currentSquad.length;i++){
+    const out1=currentSquad[i];
+    for(let j=i+1;j<currentSquad.length;j++){
+      const out2=currentSquad[j];
+      const bank=bank0+out1.now_cost+out2.now_cost;
+      const counts=clubCounts(currentSquad); counts.set(out1.team,(counts.get(out1.team)||0)-1); counts.set(out2.team,(counts.get(out2.team)||0)-1);
+      const cand1=byPos[out1.pos].slice(0,40).filter(x=>!squadIds.has(x.id));
+      const cand2=byPos[out2.pos].slice(0,40).filter(x=>!squadIds.has(x.id));
+      for(const in1 of cand1){ for(const in2 of cand2){
+        const spend=in1.now_cost+in2.now_cost; if(spend>bank) continue;
+        const tmp=new Map(counts); tmp.set(in1.team,(tmp.get(in1.team)||0)+1); tmp.set(in2.team,(tmp.get(in2.team)||0)+1);
+        if([...tmp.values()].some(v=>v>rules.clubMax)) continue;
+        const gain=(scoreOf(in1,W)-scoreOf(out1,W))+(scoreOf(in2,W)-scoreOf(out2,W));
+        if(!best||gain>best.gain) best={out1,out2,in1,in2,spend,gain};
+      }}
+    }
+  }
+  return best || { note:'No legal two-transfer combo found.' };
+}
+function projectXI(list){ const W=weights(); return list.reduce((s,p)=>s+scoreOf(p,W),0); }
+function planChips(){
+  if (!currentSquad || !currentXI) return alert('Build/import a squad and pick XI first.');
+  const baseXI = projectXI(currentXI.xi);
+  const benchBoost = baseXI + projectXI(currentXI.bench);
+  const saveL = { a:[...lockedSquad], b:[...lockedXI], mode:lockMode };
+  lockedSquad.clear(); lockedXI.clear();
+  const oldXiFocus = xiFocus; xiFocus = true; buildSquad(); const fhXI = currentXI ? projectXI(currentXI.xi) : baseXI;
+  lockedSquad.clear(); saveL.a.forEach(id=>lockedSquad.add(id)); lockedXI.clear(); saveL.b.forEach(id=>lockedXI.add(id)); xiFocus = oldXiFocus; if (currentSquad) buildXI(currentSquad);
+  const wcXI = fhXI;
+  alert([
+    `Projected (relative to your weights):`,
+    `• Normal XI: ${baseXI.toFixed(2)}`,
+    `• Bench Boost: ${benchBoost.toFixed(2)}  (Δ ${(benchBoost-baseXI).toFixed(2)})`,
+    `• Free Hit XI: ${fhXI.toFixed(2)}       (Δ ${(fhXI-baseXI).toFixed(2)})`,
+    `• Wildcard XI: ${wcXI.toFixed(2)}      (Δ ${(wcXI-baseXI).toFixed(2)})`,
+  ].join('\n'));
+}
+
+/* ===== presets ===== */
+const PRESETS_KEY='fpl_presets_v1';
+function getPresets(){ try { return JSON.parse(localStorage.getItem(PRESETS_KEY)||'{}'); } catch { return {}; } }
+function setPresets(o){ try { localStorage.setItem(PRESETS_KEY, JSON.stringify(o)); } catch {} }
+function refreshPresetSelect(){ const sel=$('presetSelect'); const p=getPresets(); const keys=Object.keys(p).sort(); sel.innerHTML='<option value="">— Load preset —</option>'+keys.map(k=>`<option>${k}</option>`).join(''); }
+function currentPresetObj(){ return { formation: $('formation').value, weights: { wppg:+wPpg.value, wform:+wForm.value, wval:+wVal.value }, xiFocus, useMomentum, maxPrice:+$('maxPrice').value }; }
+function applyPreset(o){
+  if (!o) return;
+  $('formation').value=o.formation||'3-4-3';
+  wPpg.value=o.weights?.wppg ?? 0.5; wForm.value=o.weights?.wform ?? 0.4; wVal.value=o.weights?.wval ?? 0.1;
+  $('maxPrice').value=o.maxPrice ?? 16; xiFocus=!!o.xiFocus; useMomentum=!!o.useMomentum;
+  $('xiFocusState').textContent=xiFocus?'On':'Off'; $('xiFocusBtn').classList.toggle('toggled',xiFocus);
+  $('mmState').textContent=useMomentum?'On':'Off'; $('toggleMomentum').classList.toggle('toggled',useMomentum);
+  [wPpg,wForm,wVal].forEach(r=>r.dispatchEvent(new Event('input')));
+}
+
+/* ===== DOM ready ===== */
+document.addEventListener('DOMContentLoaded', () => {
+  // Prefill mirrors if empty
+  const box=$('mirrorBox');
+  if(box && !box.value.trim()){
+    box.value=[
+      'https://api.allorigins.win/raw?url={URL}',
+      'https://cors.isomorphic-git.org/{URL}',
+      'https://thingproxy.beyondthe.cloud/{URL}'
+    ].join('\n');
+  }
+
+  // Custom proxy normalize + live save + Test; prefill with your Worker
+  function normalizeCustomProxy(raw){
+    let v=(raw||'').trim(); if(!v) return '';
+    if(!/^https?:\/\//i.test(v)) v='https://'+v;
+    if(v.includes('{URL}')||v.includes('{PATH}')) return v;
+    if(v.endsWith('/fpl/')||v.includes('/fpl/{PATH}')) return v;
+    if(/(\?url=)/i.test(v)) v=v.replace(/(\?url=).*$/i,'$1'); else v=v.replace(/\/?$/,'')+'/?url=';
+    return v;
+  }
+  const proxyInput=$('customProxy');
+  const MY_WORKER='https://YOUR-WORKER-HERE/?url='; // <<< replace later
+  {
+    const saved=localStorage.getItem('fpl_custom_proxy')||'';
+    const initial=saved || MY_WORKER;
+    const norm=normalizeCustomProxy(initial);
+    proxyInput.value=norm;
+    localStorage.setItem('fpl_custom_proxy', norm);
+  }
+  proxyInput.addEventListener('input', ()=>{ const norm=normalizeCustomProxy(proxyInput.value); proxyInput.value=norm; localStorage.setItem('fpl_custom_proxy', norm); });
+  proxyInput.addEventListener('change', ()=>{ const norm=normalizeCustomProxy(proxyInput.value); proxyInput.value=norm; localStorage.setItem('fpl_custom_proxy', norm); });
+  bindClick('testProxy', async ()=>{
+    const norm=normalizeCustomProxy(proxyInput.value); if(!norm){ alert('Enter your proxy URL first'); return; }
+    localStorage.setItem('fpl_custom_proxy', norm);
+    const testUrl = norm.includes('{URL}') ? norm.replace('{URL}', encodeURI('https://fantasy.premierleague.com/api/bootstrap-static/')) : norm + 'https://fantasy.premierleague.com/api/bootstrap-static/';
+    try{ log('Testing proxy: '+testUrl,'muted'); const res=await fetch(testUrl,{cache:'no-cache'}); if(!res.ok) throw new Error('HTTP '+res.status); const txt=await res.text(); if(!/^[\s\n\r]*[\{\[]/.test(txt)) throw new Error('Not JSON'); log('Proxy test ✓ JSON OK','ok'); $('sourcePill').textContent='Source: Proxy'; $('sourcePill').title=testUrl; $('status').textContent='✅ Proxy connected'; }catch(e){ log('Proxy test ✗ '+e.message,'fail'); $('status').innerHTML=`<span class="error">Proxy test failed: ${e.message}</span>`; }
+  });
+
+  // Sliders
+  [wPpg,wForm,wVal].forEach(r=>r.addEventListener('input',()=>{const a=+wPpg.value,b=+wForm.value,c=+wVal.value,s=(a+b+c)||1; $('wPpgLbl').textContent=(a/s).toFixed(2); $('wFormLbl').textContent=(b/s).toFixed(2); $('wValLbl').textContent=(c/s).toFixed(2); refreshTable(); if(currentSquad){ buildXI(currentSquad); renderAll(); }}));
+
+  // Buttons
+  bindClick('build',()=>buildSquad());
+  bindClick('buildXI',()=>buildXI(currentSquad));
+  bindClick('reset',()=>{ currentSquad=null; currentXI=null; renderAll(); });
+  bindClick('download',()=>{ if(!currentSquad){alert('Build a squad first.');return;} const data={formation:formationSel.value,spend:currentSquad.reduce((s,p)=>s+p.now_cost,0)/10,remaining:(rules.budget-currentSquad.reduce((s,p)=>s+p.now_cost,0))/10,benchSpend:currentXI?currentXI.bench.reduce((s,p)=>s+p.now_cost,0)/10:0,momentum:useMomentum,xiFocus,locks:{mode:lockMode,squad:[...lockedSquad],xi:[...lockedXI]},squad:currentSquad.map(p=>({id:p.id,name:p.web_name,pos:posNames[p.pos],club:p.team_short,price:(p.now_cost/10),ppg:p.ppg,form:p.form,total:p.total_points})),xi:currentXI?currentXI.xi.map(p=>({id:p.id,name:p.web_name,pos:posNames[p.pos],club:p.team_short,price:(p.now_cost/10),form:p.form,captain:!!p.isC,vice:!!p.isVC})):[],bench:currentXI?currentXI.bench.map(p=>({id:p.id,name:p.web_name,pos:posNames[p.pos],club:p.team_short,price:(p.now_cost/10),form:p.form})):[]}; const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='fpl_best_team.json'; a.click(); URL.revokeObjectURL(url); });
+  bindClick('copyXI',()=>{ if(!currentXI){alert('Pick an XI first.');return;} const lines=currentXI.xi.map(p=>`${p.web_name} (${posNames[p.pos]} ${p.team_short}${p.isC?", C":(p.isVC?", VC":"")}, £${(p.now_cost/10).toFixed(1)}m, Form ${(p.form||0).toFixed(2)})`); const text=`XI ${formationSel.value} ${useMomentum?'[Momentum ON]':''} ${xiFocus?'[XI Focus]':''}\n`+lines.join('\n')+`\n\nBench: `+currentXI.bench.map(p=>`${p.web_name} (${posNames[p.pos]} ${p.team_short})`).join(', '); navigator.clipboard.writeText(text).then(()=>{ $('status').textContent='XI copied to clipboard.'; }); });
+  bindClick('retry',()=>{ netLog.innerHTML='[empty]'; loadEverything(); });
+  bindClick('toggleMomentum',()=>{ if(!dataReady) return; useMomentum=!useMomentum; $('mmState').textContent=useMomentum?'On':'Off'; $('toggleMomentum').classList.toggle('toggled',useMomentum); refreshTable(); if(currentSquad){ buildXI(currentSquad);} renderAll(); });
+  bindClick('xiFocusBtn',()=>{ xiFocus=!xiFocus; $('xiFocusState').textContent=xiFocus?'On':'Off'; $('xiFocusBtn').classList.toggle('toggled',xiFocus); if(currentSquad){ buildXI(currentSquad); renderAll(); } });
+  bindClick('lockModeBtn',()=>{ lockMode=(lockMode==='squad'?'xi':'squad'); $('lockModeState').textContent=(lockMode==='squad'?'Squad':'XI'); $('lockModeBtn').classList.toggle('toggled',lockMode==='xi'); });
+  bindClick('clearLocksBtn',()=>{ lockedSquad.clear(); lockedXI.clear(); if(currentSquad){ buildXI(currentSquad);} renderAll(); });
+
+  // Presets UI
+  refreshPresetSelect();
+  bindClick('savePreset', ()=>{ const name=$('presetName').value.trim(); if(!name) return alert('Name your preset'); const p=getPresets(); p[name]=currentPresetObj(); setPresets(p); refreshPresetSelect(); });
+  bindClick('deletePreset', ()=>{ const sel=$('presetSelect'); if(!sel.value) return; const p=getPresets(); delete p[sel.value]; setPresets(p); refreshPresetSelect(); });
+  $('presetSelect').addEventListener('change', ()=>{ const p=getPresets(); applyPreset(p[$('presetSelect').value]); });
+
+  // Entry ID memory
+  const entryBox=$('entryId'), remember=$('rememberEntry'), rebtn=$('reimportBtn');
+  const ENTRY_KEY='fpl_entry_id';
+  const savedEntry=localStorage.getItem(ENTRY_KEY)||''; if(savedEntry){ entryBox.value=savedEntry; remember.checked=true; rebtn.disabled=false; }
+  remember.addEventListener('change', ()=>{ if(remember.checked && entryBox.value.trim()) localStorage.setItem(ENTRY_KEY, entryBox.value.trim()); else localStorage.removeItem(ENTRY_KEY); rebtn.disabled=!remember.checked || !entryBox.value.trim(); });
+  entryBox.addEventListener('input', ()=>{ if(remember.checked && entryBox.value.trim()) localStorage.setItem(ENTRY_KEY, entryBox.value.trim()); rebtn.disabled=!remember.checked || !entryBox.value.trim(); });
+  bindClick('reimportBtn', ()=>{ const id=localStorage.getItem(ENTRY_KEY)||entryBox.value.trim(); if(!id) return; importMyTeam(id); });
+  bindClick('importBtn', ()=>{ const id=entryBox.value.trim(); importMyTeam(id); });
+
+  // Mirror test button
+  bindClick('testMirrors', async ()=>{
+    netLog.innerHTML='[empty]';
+    const paths=['/api/bootstrap-static/', `/api/fixtures/?event=${currentEventId||1}`];
+    for(const p of paths){ try{ $('status').textContent=`Testing mirrors for ${p}…`; await fastestMirrorJSON(p,'test'); log(`Mirror test OK for ${p}`,'ok'); }catch(e){ log(`Mirror test failed for ${p}: ${e.message}`,'fail'); } }
+    $('status').textContent='Mirror test finished.';
+  });
+
+  // Boot + weekly refresh (@ Fri 09:00 Europe/London)
+  loadEverything();
+  (function schedule(){ const now=new Date(), target=new Date(now); const d=(5-now.getDay()+7)%7; target.setDate(now.getDate()+d); target.setHours(9,0,0,0); const wait=(target<=now)?(7*24*60*60*1000 - (now-target)):(target-now); setTimeout(()=>{ loadEverything(); setInterval(()=>loadEverything(),7*24*60*60*1000); }, wait); })();
+
+  // Advisors & chip planner
+  bindClick('advisor1', ()=>{ const r=bestOneTransfer(); if(r.note) return alert(r.note); alert(`Best 1 transfer:\nOUT: ${r.out.web_name} (£${(r.out.now_cost/10).toFixed(1)}m)\nIN : ${r.inn.web_name} (£${(r.inn.now_cost/10).toFixed(1)}m)\nGain: ${r.gain.toFixed(2)} (no hit)`); });
+  bindClick('advisor2', ()=>{ const r=bestTwoTransfers(); if(r.note) return alert(r.note); alert(`Best 2 transfers (shows -4 hit):\nOUT: ${r.out1.web_name}, ${r.out2.web_name}\nIN : ${r.in1.web_name}, ${r.in2.web_name}\nRaw gain: ${r.gain.toFixed(2)}\nAfter -4 hit: ${(r.gain-4).toFixed(2)}`); });
+  bindClick('chipPlanner', planChips);
+
+  // PWA registration
+  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('service-worker.js').catch(()=>{}); }
+});
+</script>
+</body>
+</html>
